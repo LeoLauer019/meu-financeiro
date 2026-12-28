@@ -311,6 +311,19 @@ details.cx>summary b{font-weight:600;font-size:15px}
   .cx{padding:16px}
   .imphd .fld{width:100%}
 }
+
+/* Mascote */
+.mascote{position:fixed;right:16px;bottom:16px;width:76px;z-index:60;cursor:pointer;user-select:none}
+.mascote svg{width:100%;height:auto;display:block;overflow:visible}
+.mascote.bob{animation:mascBob 2.6s ease-in-out infinite}
+.mascote.alerta{animation:mascTreme .6s ease-in-out 3}
+.masc-olho{transform-box:fill-box;transform-origin:center;animation:mascPisca 4.5s infinite}
+#mascoteFala{position:fixed;right:16px;bottom:104px;max-width:260px;background:#111827;color:#f9fafb;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.4;box-shadow:0 6px 20px rgba(0,0,0,.35);z-index:60;display:none}
+#mascoteFala.on{display:block}
+@keyframes mascBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes mascTreme{0%,100%{transform:rotate(0)}25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
+@keyframes mascPisca{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@media (prefers-reduced-motion:reduce){.mascote,.masc-olho{animation:none!important}}
 </style>
 </head>
 <body>
@@ -526,7 +539,7 @@ function atualizaMeses(){
   s.innerHTML='<option value="">Todos os meses</option>'+ms.map(function(m){return'<option value="'+m+'">'+rotMes(m)+"</option>"}).join("");
   s.value=mes;
 }
-function render(){atualizaMeses();[resumo,desenhar,ganhosView,fornecedores,guardado,cartaoView,impView][pag-1]()}
+function render(){atualizaMeses();[resumo,desenhar,ganhosView,fornecedores,guardado,cartaoView,impView][pag-1]();mascoteAtualizar()}
 var PRE=["COMPRA","CARTAO","DEB","DEBITO","CREDITO","PIX","ENVIADO","RECEBIDO","TRANSFERENCIA","TRANSF","PAGAMENTO","PAG","TED","DOC","NO","EM","ELO","VISA","MASTERCARD","DE","DA","DO"];
 function nomeBase(d){var q=d.match(/["“]([^"”]+)["”]/);if(q)return q[1].trim();return d.indexOf(":")>=0?d.split(":").slice(1).join(" ").trim()||d:d}
 function chave(d){
@@ -1879,6 +1892,39 @@ async function iaProcessar(f){
     revisar(P,f.name);
     impStatus("Lido com IA e conferido: o saldo fecha com o extrato."+(P.duvidas.length?" Dúvidas da IA: "+P.duvidas.join("; "):""),"pos");
   }catch(e){impStatus("Não consegui ler com IA: "+(e.message||e),"neg")}
+}
+
+/* ===================== Mascote (análise local, sem IA) ===================== */
+function mascoteCriar(){
+  if(document.getElementById("mascote"))return;
+  var m=document.createElement("div");
+  m.id="mascote";m.className="mascote bob";m.setAttribute("role","button");m.setAttribute("aria-label","Mascote: toque para ver a dica");
+  m.innerHTML='<svg viewBox="0 0 80 80"><line x1="40" y1="8" x2="40" y2="18" stroke="#6b7280" stroke-width="3"/><circle cx="40" cy="7" r="4" fill="#f59e0b"/><rect x="12" y="18" width="56" height="48" rx="14" fill="#1d4ed8"/><circle class="masc-olho" cx="30" cy="40" r="6" fill="#fff"/><circle class="masc-olho" cx="50" cy="40" r="6" fill="#fff"/><circle cx="31" cy="41" r="2.5" fill="#111827"/><circle cx="51" cy="41" r="2.5" fill="#111827"/><path d="M28 54 Q40 60 52 54" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
+  var f=document.createElement("div");f.id="mascoteFala";
+  document.body.appendChild(f);document.body.appendChild(m);
+  m.onclick=function(){f.classList.toggle("on")};
+}
+function mascoteDados(){
+  var L=filtrar(items).filter(function(x){return x.cat!="ign"&&!x.cartao&&!isCartaoPag(x)});
+  var tot=soma(L,function(){return true}),por={},nomes={};
+  L.forEach(function(x){
+    var f=x.key&&forn[x.key];
+    var n=f&&f.apelido?f.apelido:((f&&f.nome)||nomeBase(x.desc||""));n=String(n).replace(/^cp\s*:\s*\d*\s*-?\s*/i,"").trim()||"Sem nome";n=n.slice(0,40);
+    por[n]=(por[n]||0)+Number(x.val);
+  });
+  var top=null;Object.keys(por).forEach(function(n){if(!top||por[n]>por[top])top=n});
+  return {tot:tot,top:top,valor:top?por[top]:0};
+}
+function mascoteAtualizar(){
+  mascoteCriar();
+  var d=mascoteDados(),m=document.getElementById("mascote"),f=document.getElementById("mascoteFala");
+  var estado,txt;
+  if(!d.tot){estado="neutro";txt="Ainda não tenho gastos deste mês para analisar. Lance um gasto ou importe um extrato.";}
+  else if(d.valor>=100&&d.valor/d.tot>=0.25){estado="alerta";txt="Cuidado: "+d.top+" levou "+brl(d.valor)+" neste mês, "+Math.round(d.valor/d.tot*100)+"% do que você gastou.";}
+  else{estado="ok";txt="Tudo tranquilo. Seu maior gasto do mês foi "+(d.top||"—")+", com "+brl(d.valor)+".";}
+  m.className="mascote "+(estado=="alerta"?"alerta":"bob");
+  f.textContent=txt;
+  f.classList.toggle("on",estado=="alerta");
 }
 </script>
 </body>
